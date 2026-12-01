@@ -12,6 +12,7 @@ use App\Enums\UserStatus;
 use App\Models\Certificate;
 use App\Models\Certification;
 use App\Models\Enrollment;
+use App\Models\EnrollmentGoal;
 use App\Models\EnrollmentStatusLog;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
@@ -25,18 +26,74 @@ use Illuminate\Support\Carbon;
  *
  * 1. **固定アカウント**(deterministic): 動作確認・スクショ撮影で安定して参照できる「決まったユーザー」の受講登録を生成する。
  *    - `student@certify-lms.test` を CertificationSeeder 投入の published 資格 4 件に learning で登録(ダッシュボードの合格可能性バンド safe / warning / danger / データ不足 を 1 画面で網羅するため)
- *    - 1 件目に達成済 / 未達成の個人目標を 2 件追加(目標 CRUD・達成マーク UI の即時確認用)
+ *    - 各受講登録に資格ごとに異なる個人目標を投入(達成済 / 未達成を必ず混在。基本情報は期日なし / 期日超過も含む。目標 CRUD・達成マーク UI の即時確認用)
  *    - coach@(`coach1`) / coach2@ / admin@ が固定 student の Enrollment にメモを残す(他コーチ越境拒否シナリオ用)
  *
  * 2. **状態網羅 demo データ**(Factory + state + count): 一覧 / フィルタ / 状態遷移ボタン / 認可境界が各 status で動くことを実機確認する。
  *    - learning(基礎ターム)/ learning(実践ターム)/ passed / failed / learning(試験日未設定) の 5 パターンを demo student に循環配分
  *    - passed Enrollment には Certificate(`certificates`)を INSERT し、PDF 実体も生成(修了済み → PDF DL の実機確認用)
  *    - 担当 coach が割り当てられている資格 Enrollment にはコーチメモを 1-2 件散らす(coach 動線の即時確認用)
+ *    - demo の受講登録にも個人目標を 1-2 件散らす(coach / admin / 他受講生からの閲覧の認可分岐確認用)
  *
  * 依存順序: `UserSeeder` → `CertificationSeeder`(担当 coach 割当含む)→ 本 Seeder。
  */
 final class EnrollmentSeeder extends Seeder
 {
+    /**
+     * 固定受講生の個人目標(資格名 => 目標の一覧)。資格ごとに違う目標を入れ、どの受講登録を開いても内容が重複しないようにする。
+     * 1 件目(基本情報)は 達成済 / 未達成 / 期日なし / 期日超過 の 4 パターンを網羅する。
+     */
+    // 【解説】const の配列 = 変わらないデータの一覧。ここを書き換えるだけで投入する目標を変えられる。
+    // 【解説】キーは資格名。days は「今日から何日後か」(マイナスは期日超過、null は期日なし)。
+    private const FIXED_GOALS_BY_CERTIFICATION = [
+        '基本情報技術者試験' => [
+            ['title' => '第 1 章の教材を読み終える', 'description' => '最初の 1 週間で基礎用語を押さえる。', 'days' => -5, 'achieved' => true],
+            ['title' => '過去問 3 年分を解く', 'description' => '間違えた問題はノートにまとめる。', 'days' => 14, 'achieved' => false],
+            ['title' => '毎日 30 分学習する', 'description' => null, 'days' => null, 'achieved' => false],
+            ['title' => '苦手分野の演習問題を 30 問解く', 'description' => '期日を過ぎてしまったので週末に取り組む。', 'days' => -2, 'achieved' => false],
+        ],
+        '応用情報技術者試験' => [
+            ['title' => '午前問題の過去問を 1 回分解く', 'description' => '時間を計って本番と同じ条件で。', 'days' => -3, 'achieved' => true],
+            ['title' => '午後問題の記述対策を始める', 'description' => '選択する分野を 3 つに絞る。', 'days' => 21, 'achieved' => false],
+        ],
+        'TOEIC L&R 800 点コース' => [
+            ['title' => '公式問題集を 1 冊解く', 'description' => null, 'days' => -6, 'achieved' => true],
+            ['title' => 'リスニング Part 3・4 を毎日 15 分', 'description' => '通勤時間を使う。', 'days' => 30, 'achieved' => false],
+        ],
+        '日商簿記 2 級' => [
+            ['title' => '仕訳の基本問題を 100 問解く', 'description' => null, 'days' => -4, 'achieved' => true],
+            ['title' => '工業簿記の模擬試験で 70 点以上', 'description' => '原価計算を重点的に復習する。', 'days' => 18, 'achieved' => false],
+        ],
+    ];
+
+    /**
+     * 資格名が上の一覧にない場合に使う目標(達成済 1 件 + 未達成 1 件)。
+     */
+    private const FIXED_GOALS_FALLBACK = [
+        ['title' => '教材を一周する', 'description' => null, 'days' => -5, 'achieved' => true],
+        ['title' => '模試で 70% 以上を取る', 'description' => null, 'days' => 21, 'achieved' => false],
+    ];
+
+    /**
+     * demo 受講生の個人目標(受講生ごとに順番に使い回す。1〜2 件で、内容も変化をつける)。
+     */
+    private const DEMO_GOAL_SETS = [
+        [
+            ['title' => '模試で 70% 以上を取る', 'description' => '本番 1 か月前までに。', 'days' => 30, 'achieved' => false],
+            ['title' => '教材を一周する', 'description' => null, 'days' => -7, 'achieved' => true],
+        ],
+        [
+            ['title' => '毎週 5 時間学習する', 'description' => null, 'days' => null, 'achieved' => false],
+        ],
+        [
+            ['title' => '弱点分野を 3 つ克服する', 'description' => '演習問題の正答率で判断する。', 'days' => 20, 'achieved' => false],
+            ['title' => '演習問題を 100 問解く', 'description' => null, 'days' => -3, 'achieved' => true],
+        ],
+        [
+            ['title' => '試験の申し込みを済ませる', 'description' => null, 'days' => 10, 'achieved' => false],
+        ],
+    ];
+
     public function run(): void
     {
         $publishedCertifications = Certification::query()
@@ -152,6 +209,12 @@ final class EnrollmentSeeder extends Seeder
                     'changed_reason' => '新規登録',
                 ],
             );
+
+            // 【解説】資格名に対応する目標を入れる。一覧にない資格なら FIXED_GOALS_FALLBACK を使う(?? は「なければ右側」)。
+            $this->seedGoals(
+                $enrollment,
+                self::FIXED_GOALS_BY_CERTIFICATION[$certification->name] ?? self::FIXED_GOALS_FALLBACK,
+            );
         }
     }
 
@@ -205,6 +268,32 @@ final class EnrollmentSeeder extends Seeder
             if ($pattern['state'] === 'passed') {
                 $this->issueCertificate($enrollment, $passedAt);
             }
+
+            // 【解説】demo 受講生にも 1〜2 件ずつ目標を散らす。% (割った余り)で 4 種類のセットを順番に使い回す。
+            $this->seedGoals($enrollment, self::DEMO_GOAL_SETS[$i % count(self::DEMO_GOAL_SETS)]);
+        }
+    }
+
+    /**
+     * 受講登録に個人目標を投入する。すでに目標がある受講登録には追加しない(Seeder の再実行で重複させないため)。
+     *
+     * @param array<int, array{title: string, description: ?string, days: ?int, achieved: bool}> $patterns
+     */
+    private function seedGoals(Enrollment $enrollment, array $patterns): void
+    {
+        // 【解説】exists() = 1 件でもあれば true。すでに目標があれば何もしない。
+        if ($enrollment->goals()->exists()) {
+            return;
+        }
+
+        foreach ($patterns as $pattern) {
+            EnrollmentGoal::factory()->for($enrollment)->create([
+                'title' => $pattern['title'],
+                'description' => $pattern['description'],
+                // 【解説】days は「今日から何日後か」。マイナスなら期日を過ぎた目標、null なら期日なし。
+                'target_date' => $pattern['days'] === null ? null : now()->addDays($pattern['days'])->toDateString(),
+                'achieved_at' => $pattern['achieved'] ? now()->subDays(2) : null,
+            ]);
         }
     }
 

@@ -73,6 +73,17 @@ class Enrollment extends Model
     }
 
     /**
+     * 個人目標(受講生本人が CRUD)。並び順は呼び出し側で EnrollmentGoal::scopeDisplayOrder を指定する。
+     *
+     * @return HasMany<EnrollmentGoal, $this>
+     */
+    // 【解説】hasMany = 「1 つの受講登録に目標が複数ある」。$enrollment->goals で目標の一覧を取り出せる。
+    public function goals(): HasMany
+    {
+        return $this->hasMany(EnrollmentGoal::class);
+    }
+
+    /**
      * @return HasMany<EnrollmentStatusLog, $this>
      */
     public function statusLogs(): HasMany

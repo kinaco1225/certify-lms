@@ -20,6 +20,9 @@ final class ShowAction
             'certification.coaches',
             'certificate',
             'latestStatusLog.changedBy',
+            // 【解説】個人目標を、一覧の並び順(未達成が先 → 期日が近い順 → 新しい順)で読み込む。
+            // 【解説】'goals' => fn ($query) => ... のように書くと、読み込むときの並び順を指定できる。
+            'goals' => fn ($query) => $query->displayOrder(),
         ]);
     }
 }
