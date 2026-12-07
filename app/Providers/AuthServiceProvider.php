@@ -11,6 +11,7 @@ use App\Models\ChatRoom;
 use App\Models\CoachAvailability;
 use App\Models\Enrollment;
 use App\Models\EnrollmentGoal;
+use App\Models\EnrollmentNote;
 use App\Models\Invitation;
 use App\Models\LearningHourTarget;
 use App\Models\LearningSession;
@@ -38,6 +39,7 @@ use App\Policies\ChapterViewPolicy;
 use App\Policies\ChatRoomPolicy;
 use App\Policies\CoachAvailabilityPolicy;
 use App\Policies\EnrollmentGoalPolicy;
+use App\Policies\EnrollmentNotePolicy;
 use App\Policies\EnrollmentPolicy;
 use App\Policies\InvitationPolicy;
 use App\Policies\LearningHourTargetPolicy;
@@ -106,6 +108,8 @@ class AuthServiceProvider extends ServiceProvider
         Plan::class => PlanPolicy::class,
         // 【解説】「EnrollmentGoal の権限チェックは EnrollmentGoalPolicy で行う」という紐付け。
         EnrollmentGoal::class => EnrollmentGoalPolicy::class,
+        // 【解説】「EnrollmentNote の権限チェックは EnrollmentNotePolicy で行う」という紐付け。
+        EnrollmentNote::class => EnrollmentNotePolicy::class,
     ];
 
     /**
