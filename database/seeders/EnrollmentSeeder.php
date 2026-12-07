@@ -13,6 +13,7 @@ use App\Models\Certificate;
 use App\Models\Certification;
 use App\Models\Enrollment;
 use App\Models\EnrollmentGoal;
+use App\Models\EnrollmentNote;
 use App\Models\EnrollmentStatusLog;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Collection;
@@ -27,7 +28,7 @@ use Illuminate\Support\Carbon;
  * 1. **固定アカウント**(deterministic): 動作確認・スクショ撮影で安定して参照できる「決まったユーザー」の受講登録を生成する。
  *    - `student@certify-lms.test` を CertificationSeeder 投入の published 資格 4 件に learning で登録(ダッシュボードの合格可能性バンド safe / warning / danger / データ不足 を 1 画面で網羅するため)
  *    - 各受講登録に資格ごとに異なる個人目標を投入(達成済 / 未達成を必ず混在。基本情報は期日なし / 期日超過も含む。目標 CRUD・達成マーク UI の即時確認用)
- *    - coach@(`coach1`) / coach2@ / admin@ が固定 student の Enrollment にメモを残す(他コーチ越境拒否シナリオ用)
+ *    - 担当コーチ(coach@ / coach2@)と admin@ が固定 student の Enrollment にコーチメモを残す(自分 / 他コーチのメモの出し分け・担当外拒否・管理者の越境操作の確認用)
  *
  * 2. **状態網羅 demo データ**(Factory + state + count): 一覧 / フィルタ / 状態遷移ボタン / 認可境界が各 status で動くことを実機確認する。
  *    - learning(基礎ターム)/ learning(実践ターム)/ passed / failed / learning(試験日未設定) の 5 パターンを demo student に循環配分
@@ -73,6 +74,23 @@ final class EnrollmentSeeder extends Seeder
         ['title' => '教材を一周する', 'description' => null, 'days' => -5, 'achieved' => true],
         ['title' => '模試で 70% 以上を取る', 'description' => null, 'days' => 21, 'achieved' => false],
     ];
+
+    /**
+     * コーチメモの本文(順番に使い回す)。
+     */
+    // 【解説】メモは担当コーチ / 管理者の業務記録。受講生には表示されない。
+    private const NOTE_BODIES = [
+        '最近 chat の応答が遅れている。次回面談で学習時間を確認する。',
+        'Q&A で論点の理解に躓いていた。関連する演習問題を案内した。',
+        '模試の正答率が上がってきている。この調子で継続するよう声かけ。',
+        '次回面談で目標受験日の再設定を相談したい。',
+        '教材の読了ペースが安定している。苦手分野の演習を増やす提案をする。',
+    ];
+
+    /**
+     * 管理者が残すメモの本文。
+     */
+    private const ADMIN_NOTE_BODY = '【運営】受講状況を確認。担当コーチと連携してフォローを継続する。';
 
     /**
      * demo 受講生の個人目標(受講生ごとに順番に使い回す。1〜2 件で、内容も変化をつける)。
@@ -215,6 +233,9 @@ final class EnrollmentSeeder extends Seeder
                 $enrollment,
                 self::FIXED_GOALS_BY_CERTIFICATION[$certification->name] ?? self::FIXED_GOALS_FALLBACK,
             );
+
+            // 【解説】担当コーチ全員が 1 件ずつメモを残し(TOEIC は coach@ と coach2@ の両方)、1 件目の受講登録には管理者のメモも入れる。
+            $this->seedNotes($enrollment, coachNotes: 2, admin: $index === 0 ? $admin : null);
         }
     }
 
@@ -271,6 +292,44 @@ final class EnrollmentSeeder extends Seeder
 
             // 【解説】demo 受講生にも 1〜2 件ずつ目標を散らす。% (割った余り)で 4 種類のセットを順番に使い回す。
             $this->seedGoals($enrollment, self::DEMO_GOAL_SETS[$i % count(self::DEMO_GOAL_SETS)]);
+
+            // 【解説】demo の受講登録にも、担当コーチのメモを散らす(偶数番目は 1 人目のコーチだけ、奇数番目は担当コーチ全員)。
+            $this->seedNotes($enrollment, coachNotes: $i % 2 === 0 ? 1 : 2);
+        }
+    }
+
+    /**
+     * 受講登録にコーチメモを投入する。担当コーチが書いた形にする(担当外のコーチは書かない)。
+     * すでにメモがある受講登録には追加しない(Seeder の再実行で重複させないため)。
+     *
+     * @param int $coachNotes 1 = 担当コーチの 1 人目だけ、2 以上 = 担当コーチ全員が 1 件ずつ
+     * @param ?User $admin 指定すると管理者のメモも 1 件追加する
+     */
+    private function seedNotes(Enrollment $enrollment, int $coachNotes, ?User $admin = null): void
+    {
+        if ($enrollment->notes()->exists()) {
+            return;
+        }
+
+        // 【解説】資格の担当コーチ(担当を外れた人は含まない)を取り出す。
+        $coaches = $enrollment->certification()->first()?->coaches()->orderBy('email')->get() ?? collect();
+        $authors = $coachNotes === 1 ? $coaches->take(1) : $coaches;
+
+        // 【解説】values() で番号を振り直し、本文を順番に使う。時刻も少しずつずらして、一覧が時系列に並ぶようにする。
+        foreach ($authors->values() as $n => $coach) {
+            EnrollmentNote::factory()->for($enrollment)->by($coach)->create([
+                'body' => self::NOTE_BODIES[($n + crc32($enrollment->id)) % count(self::NOTE_BODIES)],
+                'created_at' => now()->subDays(3 + $n),
+                'updated_at' => now()->subDays(3 + $n),
+            ]);
+        }
+
+        if ($admin !== null) {
+            EnrollmentNote::factory()->for($enrollment)->by($admin)->create([
+                'body' => self::ADMIN_NOTE_BODY,
+                'created_at' => now()->subDay(),
+                'updated_at' => now()->subDay(),
+            ]);
         }
     }
 

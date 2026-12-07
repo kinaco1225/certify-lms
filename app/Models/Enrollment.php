@@ -84,6 +84,17 @@ class Enrollment extends Model
     }
 
     /**
+     * コーチメモ(担当コーチ / 管理者の業務記録。受講生には見せない)。
+     *
+     * @return HasMany<EnrollmentNote, $this>
+     */
+    // 【解説】hasMany = 「1 つの受講登録にメモが複数ある」。画面(enrollment-note/_list)が $enrollment->notes() を使う。
+    public function notes(): HasMany
+    {
+        return $this->hasMany(EnrollmentNote::class);
+    }
+
+    /**
      * @return HasMany<EnrollmentStatusLog, $this>
      */
     public function statusLogs(): HasMany
