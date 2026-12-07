@@ -19,6 +19,7 @@ use Illuminate\Support\Facades\Hash;
  *    - coach@certify-lms.test / coach2@certify-lms.test (coach、複数指導者シナリオ)
  *    - student@certify-lms.test (student、in_progress、Plan は PlanSeeder で紐づけ)
  *    - student-noquota@certify-lms.test (student、in_progress、面談残数 0 = 予約拒否の確認用。Plan / 消化は依存 Seeder で紐づけ)
+ *    - student-graduated@certify-lms.test (student、graduated、プロフィール設定を修了済受講生で確認する用)
  *
  * 2. **状態網羅 demo データ**(Factory 生成): admin / coach 視点で「一覧画面に各 status が並ぶ」「フィルタが効く」を担保する。
  *    - student × invited × 2 (招待中、Plan 未確定)
@@ -111,6 +112,24 @@ class UserSeeder extends Seeder
                 'bio' => '面談回数を使い切った状態の受講生。',
                 'profile_setup_completed' => true,
                 'email_verified_at' => $now,
+            ])
+            ->create();
+
+        // 修了済(graduated)の受講生。プラン機能はロックされるが、プロフィール / パスワード / アイコン画像の設定は使える
+        // ことを固定アカウントで確認するため(プロフィール設定 S-B-06)。
+        // 【解説】卒業した受講生は既存のデモデータにもいるが、メールアドレスがランダムなので、ログインしやすい固定アカウントを用意する。
+        User::factory()
+            ->student()
+            ->graduated()
+            ->state([
+                'name' => '修了生次郎',
+                'email' => 'student-graduated@certify-lms.test',
+                'password' => $defaultPassword,
+                'bio' => '基本情報技術者試験に合格しました。',
+                'profile_setup_completed' => true,
+                'email_verified_at' => $now,
+                // 【解説】デモの卒業生と同じく、プランの期限を過去にしておく(PlanSeeder が期限から開始日を逆算するため必須)。
+                'plan_expires_at' => $now->copy()->subDays(10),
             ])
             ->create();
     }

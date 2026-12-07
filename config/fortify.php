@@ -148,9 +148,12 @@ return [
     'features' => [
         // Registration / 2FA は招待制 LMS のためスコープ外
         Features::resetPasswords(),
-        Features::updateProfileInformation(),
-        // Password 更新は本人プロフィール画面 /settings/password で受け、UpdateUserPassword Action を委譲する
-        // 自前 Controller(App\Http\Controllers\Settings\PasswordController)経由で扱うため、Fortify 既定の
+        // プロフィール更新(Features::updateProfileInformation)は無効化する。有効だと PUT /user/profile-information が
+        // 登録され、本人がメールアドレスを書き換えられてしまう(メール変更は管理者経由のみ)。氏名 / 自己紹介は
+        // 自前の /settings/profile(App\Http\Controllers\Settings\ProfileController)で扱う。
+        // 【解説】Features の 1 行を消すと、その機能のルートは登録されなくなる。
+        // Password 更新は本人プロフィール画面 /settings/password で受け、自前 Controller
+        // (App\Http\Controllers\Settings\PasswordController)+ Settings/UpdatePasswordRequest で扱うため、Fortify 既定の
         // PUT /user/password ルートは登録しない(同 path と /settings/password の二重登録防止)
     ],
 
