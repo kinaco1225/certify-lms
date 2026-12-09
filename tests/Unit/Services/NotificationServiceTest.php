@@ -58,6 +58,21 @@ class NotificationServiceTest extends TestCase
         Notification::assertSentToTimes($student, QaReplyReceivedNotification::class, 2);
     }
 
+    public function test_returns_number_of_targets(): void
+    {
+        Notification::fake();
+        $students = User::factory()->count(2)->student()->inProgress()->create();
+        $graduated = User::factory()->student()->graduated()->create();
+
+        // 【解説】戻り値は、絞り込み・重複除去の後に送る相手の人数(お知らせの配信件数に使う)。
+        $count = app(NotificationService::class)->send(
+            [...$students, $graduated, $students[0]],
+            new QaReplyReceivedNotification(QaReply::factory()->create()),
+        );
+
+        $this->assertSame(2, $count);
+    }
+
     public function test_does_not_send_when_transaction_is_rolled_back(): void
     {
         Notification::fake();
