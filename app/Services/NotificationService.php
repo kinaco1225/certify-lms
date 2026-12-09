@@ -17,15 +17,18 @@ use Illuminate\Support\Facades\Notification;
  *    (ロールバックされた業務データについて通知・メールが出ないようにする。トランザクション外なら即時送信)
  *
  * メールはキューを使わず同期送信する(非同期化は本チケットのスコープ外)。
+ * 戻り値は送信対象にした人数(絞り込み後)。管理者お知らせの配信件数の記録に使う。
  */
 // 【解説】Service = 複数の機能(質問掲示板・面談・チャット)から共通で使う処理をまとめたクラス。
 final class NotificationService
 {
     /**
      * @param User|iterable<User> $recipients
+     *
+     * @return int 送信対象にした人数(受信対象の絞り込み・重複除去の後)
      */
     // 【解説】User|iterable = 1 人(User)でも、複数人(配列やコレクション)でも受け取れる、という型の書き方。
-    public function send(User|iterable $recipients, BaseNotification $notification): void
+    public function send(User|iterable $recipients, BaseNotification $notification): int
     {
         // 【解説】collect() でコレクション(配列を便利に扱うクラス)にする。1 人のときも [ $user ] として同じように扱う。
         $targets = collect($recipients instanceof User ? [$recipients] : $recipients)
@@ -38,7 +41,7 @@ final class NotificationService
 
         // 【解説】送る相手がいなければ何もしない。
         if ($targets->isEmpty()) {
-            return;
+            return 0;
         }
 
         // 【解説】DB::afterCommit(処理) = 今のトランザクションが確定(コミット)した後に処理を実行する。
@@ -48,5 +51,8 @@ final class NotificationService
             // 【解説】Notification::send(相手, 通知) = 複数人にまとめて通知を送る(via() の 'database' と 'mail' へ)。
             Notification::send($targets, $notification);
         });
+
+        // 【解説】送る相手の人数を返す(お知らせの「配信件数」に使う)。実際の送信はコミット後だが、人数はこの時点で決まっている。
+        return $targets->count();
     }
 }

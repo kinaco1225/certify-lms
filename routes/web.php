@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use App\Http\Controllers\AnnouncementController;
 use App\Http\Controllers\Auth\OnboardingController;
 use App\Http\Controllers\BrowseController;
 use App\Http\Controllers\CertificationCatalogController;
@@ -472,6 +473,18 @@ Route::middleware('auth')->prefix('notifications')->name('notifications.')->grou
     // 【解説】read-all は {notification} より前に書く。後に書くと 'read-all' が通知の ID として扱われるおそれがあるため。
     Route::post('read-all', [NotificationController::class, 'markAllAsRead'])->name('markAllAsRead');
     Route::post('{notification}/read', [NotificationController::class, 'markAsRead'])->name('markAsRead');
+    // 【解説】通知詳細(運営からのお知らせの全文)。GET なので POST の read-all とはぶつからない。
+    Route::get('{notification}', [NotificationController::class, 'show'])->name('show');
+});
+
+// ============================================================
+// 管理者専用 — お知らせ配信(受講生への一斉配信。配信は不可逆のため編集 / 削除 / 再配信のルートは設けない)
+// ============================================================
+// 【解説】only([...]) = resource の 7 本のうち、一覧・作成フォーム・作成・詳細の 4 本だけを作る(edit / update / destroy は作らない)。
+Route::middleware(['auth', 'role:admin'])->prefix('admin')->group(function () {
+    Route::resource('announcements', AnnouncementController::class)
+        ->only(['index', 'create', 'store', 'show'])
+        ->names('admin.announcements');
 });
 
 // ============================================================

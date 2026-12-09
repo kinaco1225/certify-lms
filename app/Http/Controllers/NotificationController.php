@@ -8,6 +8,7 @@ use App\Http\Requests\Notification\IndexRequest;
 use App\UseCases\Notification\IndexAction;
 use App\UseCases\Notification\MarkAllAsReadAction;
 use App\UseCases\Notification\MarkAsReadAction;
+use App\UseCases\Notification\ShowAction;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -28,6 +29,15 @@ class NotificationController extends Controller
             // 【解説】画面上部の「現在 ○ 件の未読通知があります。」に使う。タブに関係なく未読の総数。
             'unreadCount' => $user->unreadNotifications()->count(),
             'tab' => $tab,
+        ]);
+    }
+
+    // 【解説】通知詳細(GET /notifications/{notification})。遷移先の業務画面を持たない通知(運営からのお知らせ)の全文を表示する。
+    // 【解説】自分の通知だけが開ける(他人の通知は ShowAction の中で 404)。開いた時点で既読になる。
+    public function show(Request $request, string $notification, ShowAction $action): View
+    {
+        return view('notifications.show', [
+            'notification' => $action($request->user(), $notification),
         ]);
     }
 

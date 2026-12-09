@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Providers;
 
+use App\Models\Announcement;
 use App\Models\Certification;
 use App\Models\CertificationCategory;
 use App\Models\Chapter;
@@ -32,6 +33,7 @@ use App\Models\SectionQuestion;
 use App\Models\SectionQuestionAnswer;
 use App\Models\SectionQuestionAttempt;
 use App\Models\User;
+use App\Policies\AnnouncementPolicy;
 use App\Policies\CertificationCategoryPolicy;
 use App\Policies\CertificationPolicy;
 use App\Policies\ChapterPolicy;
@@ -110,6 +112,8 @@ class AuthServiceProvider extends ServiceProvider
         EnrollmentGoal::class => EnrollmentGoalPolicy::class,
         // 【解説】「EnrollmentNote の権限チェックは EnrollmentNotePolicy で行う」という紐付け。
         EnrollmentNote::class => EnrollmentNotePolicy::class,
+        // 【解説】「Announcement の権限チェックは AnnouncementPolicy で行う」という紐付け。
+        Announcement::class => AnnouncementPolicy::class,
     ];
 
     /**
