@@ -47,6 +47,9 @@ class Meeting extends Model
         'scheduled_at' => 'datetime',
         'canceled_at' => 'datetime',
         'completed_at' => 'datetime',
+        // 【解説】面談リマインダーの送信済み日時(二重配信防止)。日時(Carbon)として扱う。
+        'eve_reminder_sent_at' => 'datetime',
+        'one_hour_reminder_sent_at' => 'datetime',
     ];
 
     /**
