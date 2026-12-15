@@ -42,8 +42,15 @@ class QuestionCategoryPolicy
     {
         return match ($auth->role) {
             UserRole::Admin => true,
-            UserRole::Coach => false,
+            // 【解説】B-B-01: コーチは常に false だった → 担当資格のときだけ true にする。
+            UserRole::Coach => $this->assignedCoach($auth, $certification),
             default => false,
         };
+    }
+
+    // 【解説】B-B-01: この Policy には担当判定のメソッドがなかったので、Part / Chapter / Section の Policy と同じものを追加した。
+    private function assignedCoach(User $coach, Certification $certification): bool
+    {
+        return $certification->coaches()->where('users.id', $coach->id)->exists();
     }
 }

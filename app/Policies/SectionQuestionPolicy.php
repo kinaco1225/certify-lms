@@ -35,7 +35,8 @@ class SectionQuestionPolicy
         }
 
         if ($auth->role === UserRole::Coach) {
-            return false;
+            // 【解説】B-B-01: 演習問題が属する資格(上で辿った $certification)を担当しているコーチだけ閲覧できる。
+            return $this->assignedCoach($auth, $certification);
         }
 
         if ($question->status !== ContentStatus::Published) {
@@ -76,7 +77,8 @@ class SectionQuestionPolicy
     {
         return match ($auth->role) {
             UserRole::Admin => true,
-            UserRole::Coach => false,
+            // 【解説】B-B-01: 一覧・作成・編集・削除・公開はすべてここを通る。担当資格のときだけ true にする。
+            UserRole::Coach => $this->assignedCoach($auth, $certification),
             default => false,
         };
     }
