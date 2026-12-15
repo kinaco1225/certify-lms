@@ -15,7 +15,9 @@ final class ShowAction
     {
         return $chapter->load([
             'part.certification',
-            'sections',
+            // 【解説】B-B-02: Section 一覧に並べ替えの指定がなかった → ordered()(order の昇順)で読み込む。
+            // 【解説】'sections' => fn ($q) => ... の形にすると、読み込むときの並び順を指定できる。
+            'sections' => fn ($q) => $q->ordered(),
         ]);
     }
 }
