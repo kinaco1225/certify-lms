@@ -24,7 +24,8 @@ class ChapterPolicy
     {
         return match ($auth->role) {
             UserRole::Admin => true,
-            UserRole::Coach => false,
+            // 【解説】B-B-01: コーチは常に false だった → 担当資格のときだけ true にする(既存の assignedCoach を使う)。
+            UserRole::Coach => $this->assignedCoach($auth, $part->certification),
             default => false,
         };
     }
@@ -33,7 +34,8 @@ class ChapterPolicy
     {
         return match ($auth->role) {
             UserRole::Admin => true,
-            UserRole::Coach => false,
+            // 【解説】B-B-01: Chapter → Part → 資格 と辿り、その資格を担当しているコーチだけ閲覧できる。
+            UserRole::Coach => $this->assignedCoach($auth, $chapter->part->certification),
             default => $chapter->status === ContentStatus::Published,
         };
     }
@@ -72,7 +74,8 @@ class ChapterPolicy
     {
         return match ($auth->role) {
             UserRole::Admin => true,
-            UserRole::Coach => false,
+            // 【解説】B-B-01: 作成・編集・削除・公開・並び替えはすべてここを通る。担当資格のときだけ true にする。
+            UserRole::Coach => $this->assignedCoach($auth, $certification),
             default => false,
         };
     }

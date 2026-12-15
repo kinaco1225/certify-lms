@@ -24,7 +24,8 @@ class SectionPolicy
     {
         return match ($auth->role) {
             UserRole::Admin => true,
-            UserRole::Coach => false,
+            // 【解説】B-B-01: コーチは常に false だった → 担当資格のときだけ true にする(既存の assignedCoach を使う)。
+            UserRole::Coach => $this->assignedCoach($auth, $chapter->part->certification),
             default => false,
         };
     }
@@ -36,7 +37,8 @@ class SectionPolicy
         }
 
         if ($auth->role === UserRole::Coach) {
-            return false;
+            // 【解説】B-B-01: Section → Chapter → Part → 資格 と辿り、その資格を担当しているコーチだけ閲覧できる。
+            return $this->assignedCoach($auth, $section->chapter->part->certification);
         }
 
         return $section->status === ContentStatus::Published
@@ -83,7 +85,8 @@ class SectionPolicy
     {
         return match ($auth->role) {
             UserRole::Admin => true,
-            UserRole::Coach => false,
+            // 【解説】B-B-01: 作成・編集・削除・公開・並び替え・プレビューはすべてここを通る。担当資格のときだけ true にする。
+            UserRole::Coach => $this->assignedCoach($auth, $certification),
             default => false,
         };
     }
