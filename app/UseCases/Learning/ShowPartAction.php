@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\UseCases\Learning;
 
+use App\Enums\CertificationStatus;
 use App\Enums\ContentStatus;
 use App\Models\Part;
 use App\Models\User;
@@ -26,7 +27,10 @@ final class ShowPartAction
     {
         $part->loadMissing('certification');
 
-        if ($part->status !== ContentStatus::Published) {
+        // 【解説】B-B-03: Part の状態しか見ていなかった → 親の資格が公開中でない(アーカイブ・下書き)ときも 404 にする。
+        // 【解説】?-> = 資格が null のときは null を返す(その場合も「公開中ではない」として 404 になる)。
+        if ($part->status !== ContentStatus::Published
+            || $part->certification?->status !== CertificationStatus::Published) {
             throw new NotFoundHttpException;
         }
 
