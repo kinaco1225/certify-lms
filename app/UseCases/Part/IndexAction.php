@@ -19,6 +19,8 @@ final class IndexAction
     public function __invoke(Certification $certification): Collection
     {
         return $certification->parts()
+            // 【解説】B-B-02: 並べ替えの指定がなく登録順になっていた → Part モデルの scopeOrdered(order の昇順)で並べる。
+            ->ordered()
             ->with(['chapters' => fn ($q) => $q->ordered()->withCount('sections')])
             ->get();
     }

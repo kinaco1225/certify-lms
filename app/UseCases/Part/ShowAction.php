@@ -15,7 +15,8 @@ final class ShowAction
     {
         return $part->load([
             'certification',
-            'chapters' => fn ($q) => $q->withCount('sections'),
+            // 【解説】B-B-02: Chapter 一覧に並べ替えの指定がなかった → ordered()(order の昇順)を追加。
+            'chapters' => fn ($q) => $q->ordered()->withCount('sections'),
         ]);
     }
 }
