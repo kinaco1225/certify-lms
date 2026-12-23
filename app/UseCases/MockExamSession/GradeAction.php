@@ -51,7 +51,10 @@ final class GradeAction
 
         $totalQuestions = $session->total_questions;
         $scorePercentage = $totalQuestions > 0
-            ? round($totalCorrect / $totalQuestions, 2)
+            // 【解説】正答数 ÷ 問題数 は 0〜1 の「割合」なので、× 100 して 0〜100 の「百分率」にする。
+            //   合格点(passing_score_snapshot)は百分率(例: 60)なので、単位をそろえないと
+            //   満点(1.0)でも 1.0 >= 60 → false となり全員不合格になっていた(B-B-05)。
+            ? round($totalCorrect / $totalQuestions * 100, 2)
             : 0.0;
         $pass = $scorePercentage >= (float) $session->passing_score_snapshot;
 

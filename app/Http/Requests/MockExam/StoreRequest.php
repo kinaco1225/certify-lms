@@ -40,7 +40,10 @@ class StoreRequest extends FormRequest
             'title' => ['required', 'string', 'max:100'],
             'description' => ['nullable', 'string', 'max:2000'],
             'order' => ['required', 'integer', 'min:0', 'max:65535'],
-            'passing_score' => ['required', 'integer', 'min:1'],
+            // 【解説】合格点は「百分率(%)」なので 1〜100 の範囲に限定する。
+            //   以前は max:100 がなく 150 なども保存でき、得点率(最大100%)が
+            //   絶対に届かない＝誰も合格できない模試が作れてしまっていた(B-B-05)。
+            'passing_score' => ['required', 'integer', 'min:1', 'max:100'],
         ];
     }
 
