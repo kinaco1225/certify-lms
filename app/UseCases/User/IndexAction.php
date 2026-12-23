@@ -25,7 +25,11 @@ final class IndexAction
     ): LengthAwarePaginator {
         $query = User::query();
 
-        $query->withTrashed();
+        // 【解説】B-B-04: フィルタに関係なく withTrashed() していたため、退会済み(ソフトデリート済み)も一覧に出ていた。
+        // 【解説】状態フィルタが「退会済」のときだけ、ソフトデリート済みのユーザーを含める(クラスの説明どおりの動き)。
+        if ($status === UserStatus::Withdrawn) {
+            $query->withTrashed();
+        }
 
         if ($keyword !== null && $keyword !== '') {
             $query->where(function ($q) use ($keyword) {
