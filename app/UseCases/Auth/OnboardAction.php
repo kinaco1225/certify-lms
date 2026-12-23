@@ -91,6 +91,17 @@ final class OnboardAction
 
             $user->forceFill($attrs)->save();
 
+            // 【解説】招待を「受領済(accepted)」にして、使用済みであることを記録する。
+            //   以前はこの更新がなく、招待が pending(未使用)のまま残っていたため、
+            //   同じ招待 URL から何度でもオンボーディングをやり直せていた(B-B-06)。
+            //   招待 URL を開いたときのチェック(InvitationTokenService::verify)と、
+            //   この Action 冒頭のチェックは「pending のときだけ通す」ので、accepted にすれば再利用できなくなる。
+            //   ユーザー更新と同じトランザクション内なので、途中で失敗すれば両方とも元に戻る。
+            $invitation->forceFill([
+                'status' => InvitationStatus::Accepted,
+                'accepted_at' => $now,
+            ])->save();
+
             // 面談クォータは受講生固有の消費対象。コーチは面談を提供する側のため初期付与しない。
             if ($user->role === UserRole::Student && $user->plan->default_meeting_quota > 0) {
                 ($this->grantInitial)(
