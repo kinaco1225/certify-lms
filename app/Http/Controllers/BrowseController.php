@@ -42,16 +42,28 @@ class BrowseController extends Controller
 
     public function showPart(Part $part, ShowPartAction $action): View
     {
+        // 【解説】受講生がこの Part の資格に受講登録しているか(受講中 / 合格)を PartViewPolicy で判定する。
+        //   'learning.part.view' は AuthServiceProvider で Gate::define した名前。NG なら 403 で止まる。
+        //   以前はこの判定を呼んでおらず、URL を直接開けば未登録資格の教材も見えていた(B-B-09)。
+        //   教材を取得する Action より前に置き、未登録なら教材の中身に触れる前に止める。
+        $this->authorize('learning.part.view', $part);
+
         return view('learning.parts.show', $action($part, auth()->user()));
     }
 
     public function showChapter(Chapter $chapter, ShowChapterAction $action): View
     {
+        // 【解説】showPart と同じく、ChapterViewPolicy で受講登録を確認する(B-B-09)。
+        $this->authorize('learning.chapter.view', $chapter);
+
         return view('learning.chapters.show', $action($chapter, auth()->user()));
     }
 
     public function showSection(Section $section, ShowSectionAction $action): View
     {
+        // 【解説】showPart と同じく、SectionViewPolicy で受講登録を確認する(B-B-09)。
+        $this->authorize('learning.section.view', $section);
+
         return view('learning.sections.show', $action($section, auth()->user()));
     }
 }
