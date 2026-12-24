@@ -168,8 +168,12 @@ class EnrollmentController extends Controller
     ): RedirectResponse {
         $action($enrollment, $request->validated());
 
+        // 【解説】更新後は、フォームがあった「受講登録の詳細画面」に戻す。
+        //   以前は dashboard.index(ダッシュボード)に飛んでいたため、更新した受験日を
+        //   その場で確認できなかった(B-B-08)。管理者側(EnrollmentManagementController)と同じ戻り先にそろえた。
+        //   route('enrollments.show', $enrollment) の第 2 引数で、どの受講登録の詳細かを URL に埋め込む。
         return redirect()
-            ->route('dashboard.index')
+            ->route('enrollments.show', $enrollment)
             ->with('success', '目標受験日を更新しました。');
     }
 
