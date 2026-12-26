@@ -241,7 +241,8 @@ class MeetingController extends Controller
 
         $actor = auth()->user();
 
-        DB::transaction(function () use ($meeting, $actor) {
+        // 【解説】use (...) に $refundAction を追加し、トランザクションの中(無名関数の中)でも使えるようにする。
+        DB::transaction(function () use ($meeting, $actor, $refundAction) {
             $locked = Meeting::query()->whereKey($meeting->id)->lockForUpdate()->first();
             if ($locked === null || $locked->status !== MeetingStatus::Reserved) {
                 throw MeetingStatusTransitionException::forCancel();
@@ -256,6 +257,13 @@ class MeetingController extends Controller
                 'canceled_by_user_id' => $actor->id,
                 'canceled_at' => now(),
             ]);
+
+            // 【解説】予約時に消費した面談回数 1 回分を返却する(+1 の「返却」履歴を作る)。
+            //   以前は $refundAction を受け取っているのに呼んでおらず、残数が戻らなかった(B-B-10)。
+            //   - 返却先は「キャンセルした人」ではなく面談の受講生。コーチがキャンセルしても回数を持つのは受講生。
+            //   - キャンセル更新と同じトランザクション内なので、片方だけ成功する中途半端な状態にならない。
+            //   - 上で行ロック + 「reserved のときだけ」を確認しているので、同じ面談が二重に返却されることはない。
+            $refundAction($locked->student, $locked->id);
         });
 
         // 【解説】キャンセルしなかった側に通知する。受講生がキャンセルしたらコーチへ、コーチがキャンセルしたら受講生へ。
