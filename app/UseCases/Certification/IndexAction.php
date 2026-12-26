@@ -32,8 +32,11 @@ final class IndexAction
 
         $query->keyword($keyword);
 
+        // 【解説】状態フィルタで選ばれた値($status)で絞り込む。$status は Enum なので ->value で文字列('published' など)にする。
+        //   以前は固定の CertificationStatus::Draft->value になっており、何を選んでも「下書き」で絞り込まれていた(B-B-11)。
+        //   下の難易度フィルタ($difficulty->value)と同じ書き方。
         if ($status !== null) {
-            $query->where('status', CertificationStatus::Draft->value);
+            $query->where('status', $status->value);
         }
 
         if ($categoryId !== null && $categoryId !== '') {
