@@ -64,6 +64,12 @@ final class OnboardAction
             $now = now();
 
             $attrs = [
+                // 【解説】ユーザーの状態を「招待中(invited)」から「受講中(in_progress)」に切り替える。
+                //   以前はこの行がなく、状態変更ログ(record())だけ in_progress で記録して、User.status は invited のままだった(B-B-12)。
+                //   ログイン処理(AuthenticateUserUsing)は in_progress / graduated しか通さないため、
+                //   完了直後の自動ログイン(Auth::login)以外ではログインできなくなっていた。
+                //   record() は下で forceFill() より前に呼ぶので、ログの「変更前」は正しく invited のまま記録される。
+                'status' => UserStatus::InProgress,
                 'name' => $validated['name'],
                 'bio' => $validated['bio'] ?? null,
                 'password' => Hash::make($validated['password']),
