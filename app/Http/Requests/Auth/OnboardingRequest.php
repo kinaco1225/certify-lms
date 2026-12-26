@@ -29,7 +29,11 @@ class OnboardingRequest extends FormRequest
         $rules = [
             'name' => ['required', 'string', 'max:50'],
             'bio' => ['nullable', 'string', 'max:1000'],
-            'password' => ['required', 'string', 'min:8'],
+            // 【解説】'confirmed' は「password と password_confirmation(名前の末尾に _confirmation を付けた欄)が同じ値か」を確かめるルール。
+            //   一致しないと password 欄にエラーが付き、画面ではパスワード欄の下に「パスワード と確認用の入力が一致しません。」と出る。
+            //   以前はこのルールがなく、確認欄に違う値を入れても登録できてしまっていた(B-B-13)。
+            //   設定画面のパスワード変更(PasswordValidationRules)にはもともと付いている。
+            'password' => ['required', 'string', 'min:8', 'confirmed'],
         ];
 
         if ($this->invitedRole() === UserRole::Coach) {
