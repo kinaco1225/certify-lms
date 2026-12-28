@@ -192,7 +192,14 @@ class Enrollment extends Model
     {
         return match ($user->role) {
             UserRole::Admin => $query,
-            UserRole::Coach => $query,
+            // 【解説】コーチは「受講登録の資格が、自分の担当資格であるもの」だけに絞る。
+            //   whereHas('certification', ...) は「関連する資格が ... の条件を満たす受講登録だけ」という意味。
+            //   担当かどうかの判定は Certification::scopeAssignedTo(担当の割り当て表を見る)をそのまま使い、条件を二重に書かない。
+            //   以前は Admin と同じく $query(全件)を返しており、担当外の受講生まで一覧に出ていた(B-B-15)。
+            UserRole::Coach => $query->whereHas(
+                'certification',
+                fn (Builder $q) => $q->assignedTo($user),
+            ),
             UserRole::Student => $query->where('user_id', $user->id),
             default => $query->whereRaw('1 = 0'),
         };
